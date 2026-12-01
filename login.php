@@ -1,31 +1,30 @@
 <?php
-require 'db.php';
-
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $email = $conn->real_escape_string($_POST['email']);
-    $password = $_POST['password'];  // Don't hash the password here
-
-    // Check if the email exists
-    $query = "SELECT * FROM owners WHERE email='$email'";
-    $result = $conn->query($query);
-
-    if ($result->num_rows > 0) {
-        $user = $result->fetch_assoc();
-
-        // Verify the plain password with the hashed password in the database
-        if (password_verify($password, $user['password'])) {
-            session_start();
-            $_SESSION['user'] = $user['name'];
-            $_SESSION['owner_id'] = $user['owner_id'];
-            echo "<script>alert('Login successful!');</script>";
-            header('Location: profile.php');
-            
-        } else {
-            echo "<script>alert('Incorrect password!'); window.location.href='login.html';</script>";
-        }
-    } else {
-        echo "<script>alert('Email not found! Please register.'); window.location.href='login.html';</script>";
-    }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: login.html');
+    exit();
 }
-$conn->close();
-?>
+
+$email = trim((string) ($_POST['email'] ?? ''));
+$password = (string) ($_POST['password'] ?? '');
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+    header('Location: login.html?error=invalid_login');
+    exit();
+}
+
+require 'db.php';
+$stmt = $conn->prepare('SELECT owner_id, name, password FROM owners WHERE email = ?');
+$stmt->bind_param('s', $email);
+$stmt->execute();
+$user = $stmt->get_result()->fetch_assoc();
+
+if (!$user || !password_verify($password, $user['password'])) {
+    header('Location: login.html?error=invalid_login');
+    exit();
+}
+
+session_start();
+session_regenerate_id(true);
+$_SESSION['user'] = $user['name'];
+$_SESSION['owner_id'] = (int) $user['owner_id'];
+header('Location: dashboard.php');
+exit();

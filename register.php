@@ -1,26 +1,33 @@
 <?php
-require 'db.php';
-
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    $name = $conn->real_escape_string($_POST['name']);
-    $email = $conn->real_escape_string($_POST['email']);
-    $password = password_hash($_POST['password'], PASSWORD_BCRYPT);
-
-    // Check if the email already exists
-    $checkQuery = "SELECT * FROM owners WHERE email='$email'";
-    $result = $conn->query($checkQuery);
-
-    if ($result->num_rows > 0) {
-        echo "<script>alert('Email already registered!'); window.location.href='login.html';</script>";
-    } else {
-        // Insert new user into database
-        $insertQuery = "INSERT INTO owners (name, email, password) VALUES ('$name', '$email', '$password')";
-        if ($conn->query($insertQuery) === TRUE) {
-            echo "<script>alert('Registration successful! Please login.'); window.location.href='login.html';</script>";
-        } else {
-            echo "Error: " . $conn->error;
-        }
-    }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: login.html');
+    exit();
 }
-$conn->close();
-?>
+
+$name = trim((string) ($_POST['name'] ?? ''));
+$email = trim((string) ($_POST['email'] ?? ''));
+$phone = trim((string) ($_POST['phone'] ?? ''));
+$password = (string) ($_POST['password'] ?? '');
+
+if ($name === '' || strlen($name) > 30 || !filter_var($email, FILTER_VALIDATE_EMAIL)
+    || strlen($email) > 100 || $phone === '' || strlen($phone) > 15 || strlen($password) < 6) {
+    header('Location: login.html?error=invalid_registration#register');
+    exit();
+}
+
+require 'db.php';
+$stmt = $conn->prepare('SELECT owner_id FROM owners WHERE email = ?');
+$stmt->bind_param('s', $email);
+$stmt->execute();
+if ($stmt->get_result()->fetch_assoc()) {
+    header('Location: login.html?error=email_exists#register');
+    exit();
+}
+
+$hashed_password = password_hash($password, PASSWORD_BCRYPT);
+$stmt = $conn->prepare('INSERT INTO owners (name, email, password, phone) VALUES (?, ?, ?, ?)');
+$stmt->bind_param('ssss', $name, $email, $hashed_password, $phone);
+$stmt->execute();
+
+header('Location: login.html?status=registered');
+exit();

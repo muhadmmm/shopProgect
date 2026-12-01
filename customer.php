@@ -74,11 +74,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer'])) {
         
     </header>
     <div class="container">
-        <nav class="sidebar">
+        <nav class="sidebar" aria-label="Main navigation">
             <h2>Menu</h2>
             <ul>
                 <li><a href="dashboard.php">Dashboard</a></li>
-                <li><a href="stocks.php">Stocks</a></li>
+                <li><a href="stocks.php">Inventory</a></li>
+                <li><a href="categories.php">Categories</a></li>
+                <li><a href="suppliers.php">Suppliers</a></li>
+                <li><a href="purchases.php">Purchases</a></li>
+                <li><a href="adjustments.php">Stock adjustments</a></li>
+                <li><a href="stock_returns.php">Returns</a></li>
+                <li><a href="stock_history.php">Movement history</a></li>
                 <li><a href="billing.php">Billing</a></li>
                 <li><a href="customer.php">Customer Management</a></li>
                 <li><a href="report.php">Reports</a></li>
@@ -98,6 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer'])) {
 
             <h2>Customer List</h2>
             <input class="search-input" type="text" id="customer-search" placeholder="Search Customers" oninput="filterCustomers()">
+            <div class="table-wrap">
             <table>
                 <thead>
                     <tr>
@@ -123,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer'])) {
                     <?php endforeach; ?>
                 </tbody>
             </table>
+            </div>
         </main>
     </div>
 

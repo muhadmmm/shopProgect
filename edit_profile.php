@@ -6,154 +6,81 @@ if (!isset($_SESSION['owner_id'])) {
 }
 
 require 'db.php';
-$owner_id = $_SESSION['owner_id'];
-
-// Fetch current owner details
-$stmt = $conn->prepare("SELECT name, email, phone FROM owners WHERE owner_id = ?");
-$stmt->bind_param("i", $owner_id);
+$owner_id = (int) $_SESSION['owner_id'];
+$stmt = $conn->prepare('SELECT name, email, phone FROM owners WHERE owner_id = ?');
+$stmt->bind_param('i', $owner_id);
 $stmt->execute();
-$result = $stmt->get_result();
-$owner = $result->fetch_assoc();
+$owner = $stmt->get_result()->fetch_assoc();
 
-// Handle form submission
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-    $name = trim($_POST['name']);
-    $email = trim($_POST['email']);
-    $phone = trim($_POST['phone']);
+if (!$owner) {
+    session_destroy();
+    header('Location: login.html');
+    exit();
+}
 
-    if (!empty($name) && !empty($email) && !empty($phone)) {
-        $stmt = $conn->prepare("UPDATE owners SET name = ?, email = ?, phone = ? WHERE owner_id = ?");
-        $stmt->bind_param("sssi", $name, $email, $phone, $owner_id);
-        if ($stmt->execute()) {
-            $_SESSION['success'] = "Profile updated successfully!";
-            header("Location: profile.php");
-            exit();
-        } else {
-            $error = "Failed to update profile. Try again.";
-        }
+$name = $owner['name'];
+$email = $owner['email'];
+$phone = $owner['phone'];
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $name = trim((string) ($_POST['name'] ?? ''));
+    $email = trim((string) ($_POST['email'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+
+    if ($name === '' || strlen($name) > 30 || !filter_var($email, FILTER_VALIDATE_EMAIL)
+        || strlen($email) > 100 || $phone === '' || strlen($phone) > 15) {
+        $error = 'Enter a valid name, email address, and phone number.';
     } else {
-        $error = "All fields are required.";
+        $stmt = $conn->prepare('SELECT owner_id FROM owners WHERE email = ? AND owner_id <> ?');
+        $stmt->bind_param('si', $email, $owner_id);
+        $stmt->execute();
+        if ($stmt->get_result()->fetch_assoc()) {
+            $error = 'That email address is already in use.';
+        } else {
+            $stmt = $conn->prepare('UPDATE owners SET name = ?, email = ?, phone = ? WHERE owner_id = ?');
+            $stmt->bind_param('sssi', $name, $email, $phone, $owner_id);
+            $stmt->execute();
+            $_SESSION['success'] = 'Profile updated successfully.';
+            header('Location: profile.php');
+            exit();
+        }
     }
 }
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Profile</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            font-family: Arial, sans-serif;
-        }
-
-        body {
-            background: #f4f4f4;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-        }
-
-        .edit-container {
-            background: white;
-            padding: 20px;
-            border-radius: 5px;
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-            width: 350px;
-            text-align: center;
-        }
-
-        h2 {
-            margin-bottom: 15px;
-            color: #4CAF50;
-        }
-
-        .form-group {
-            margin-bottom: 15px;
-            text-align: left;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            font-weight: bold;
-        }
-
-        .form-group input {
-            width: 100%;
-            padding: 8px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-        }
-
-        .error {
-            color: red;
-            margin-bottom: 10px;
-        }
-
-        .success {
-            color: green;
-            margin-bottom: 10px;
-        }
-
-        .btn {
-            display: inline-block;
-            background: #4CAF50;
-            color: white;
-            padding: 10px 15px;
-            text-decoration: none;
-            border-radius: 5px;
-            border: none;
-            cursor: pointer;
-        }
-
-        .btn:hover {
-            background: #388E3C;
-        }
-
-        .cancel-btn {
-            background: #d9534f;
-        }
-
-        .cancel-btn:hover {
-            background: #c9302c;
-        }
-    </style>
+    <title>Edit profile | Groches</title>
+    <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-
-    <div class="edit-container">
-        <h2>Edit Profile</h2>
-
-        <?php if (isset($error)): ?>
-            <p class="error"><?php echo $error; ?></p>
+<body class="auth-page">
+    <main class="edit-container">
+        <h1>Edit profile</h1>
+        <p class="page-intro">Keep your shop account details up to date.</p>
+        <?php if ($error !== ''): ?>
+            <p class="error" role="alert"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
         <?php endif; ?>
-
-        <form method="POST">
-            <div class="form-group">
-                <label>Name:</label>
-                <input type="text" name="name" value="<?php echo htmlspecialchars($owner['name']); ?>" required>
+        <form method="POST" class="form-container">
+            <div class="field">
+                <label for="profile-name">Full name</label>
+                <input id="profile-name" type="text" name="name" maxlength="30" value="<?= htmlspecialchars($name, ENT_QUOTES, 'UTF-8') ?>" required>
             </div>
-
-            <div class="form-group">
-                <label>Email:</label>
-                <input type="email" name="email" value="<?php echo htmlspecialchars($owner['email']); ?>" required>
+            <div class="field">
+                <label for="profile-email">Email address</label>
+                <input id="profile-email" type="email" name="email" maxlength="100" value="<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>" required>
             </div>
-
-            <div class="form-group">
-                <label>Phone:</label>
-                <input type="text" name="phone" value="<?php echo htmlspecialchars($owner['phone']); ?>" required>
+            <div class="field">
+                <label for="profile-phone">Phone number</label>
+                <input id="profile-phone" type="tel" name="phone" maxlength="15" value="<?= htmlspecialchars($phone, ENT_QUOTES, 'UTF-8') ?>" required>
             </div>
-
-            <button type="submit" class="btn">Save Changes</button>
-            <a href="profile.php" class="btn cancel-btn">Cancel</a>
+            <div class="form-actions">
+                <button type="submit">Save changes</button>
+                <a href="profile.php" class="button secondary">Cancel</a>
+            </div>
         </form>
-    </div>
-
+    </main>
 </body>
 </html>
